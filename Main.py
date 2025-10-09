@@ -2,6 +2,7 @@ import sys
 from PyQt5 import QtWidgets, QtGui, QtCore
 from admins_dashboard import AdminDashboard
 from staff_Dashboard import StaffDashboard
+
 class LoginWindow(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
@@ -79,21 +80,15 @@ class LoginWindow(QtWidgets.QWidget):
         login_layout.setSpacing(20)
 
         form_layout = QtWidgets.QFormLayout()
-        form_layout.setLabelAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-        form_layout.setFormAlignment(QtCore.Qt.AlignCenter)
-        form_layout.setHorizontalSpacing(15)
-        form_layout.setVerticalSpacing(15)
 
-        # --- store widgets as self.XXX (important!) ---
-        role_label = QtWidgets.QLabel("Role:")
-        role_label.setFont(QtGui.QFont("Serif", 16, QtGui.QFont.Bold))
-        role_label.setStyleSheet("border: none;")
+        username_label = QtWidgets.QLabel("Username:")
+        username_label.setFont(QtGui.QFont("Serif", 16, QtGui.QFont.Bold))
+        username_label.setStyleSheet("border: none;")
 
-        self.role_box = QtWidgets.QComboBox()
-        self.role_box.addItems(["Admin", "Staff"])
-        self.role_box.setFont(QtGui.QFont("Serif", 16))
-        self.role_box.setFixedHeight(45)
-        self.role_box.setMinimumWidth(250)
+        self.username_field = QtWidgets.QLineEdit()
+        self.username_field.setFont(QtGui.QFont("Serif", 16))
+        self.username_field.setFixedHeight(45)
+        self.username_field.setMinimumWidth(250)
 
         password_label = QtWidgets.QLabel("Password:")
         password_label.setFont(QtGui.QFont("Serif", 16, QtGui.QFont.Bold))
@@ -121,7 +116,7 @@ class LoginWindow(QtWidgets.QWidget):
         login_button.setMinimumWidth(250)
         login_button.clicked.connect(self.login_pass)
 
-        form_layout.addRow(role_label, self.role_box)
+        form_layout.addRow(username_label, self.username_field)
         form_layout.addRow(password_label, self.password_field)
         form_layout.addRow("", login_button)
 
@@ -133,34 +128,26 @@ class LoginWindow(QtWidgets.QWidget):
         main_layout.addWidget(login_panel, 1)
 
     def login_pass(self):
-
-
-        role = self.role_box.currentText()
+        username = self.username_field.text().strip()
         password = self.password_field.text()
 
-        if password == "":
-            QtWidgets.QMessageBox.warning(self, "Input Error", "Please enter a password.")
+        if not username or not password:
+            QtWidgets.QMessageBox.warning(self, "Input Error", "Please enter both username and password.")
             return
 
-
-        if role == "Admin" and password == "123":
+        # Simple hardcoded username/password check (to be replaced with DB later)
+        if username == "admin" and password == "123":
             QtWidgets.QMessageBox.information(self, "Login Successful", "Welcome, Admin!")
-            # keep reference so window stays alive
             self.dashboard = AdminDashboard()
             self.dashboard.show()
             self.close()
-
-        elif role == "Staff" and password == "1234":
+        elif username == "staff1" and password == "1234":
             QtWidgets.QMessageBox.information(self, "Login Successful", "Welcome, Staff!")
-            # You can open a staff dashboard here if you have one
             self.dashboard = StaffDashboard()
             self.dashboard.show()
             self.close()
-
         else:
-            QtWidgets.QMessageBox.critical(self, "Login Failed", "Invalid Password! Plase try again.")
-
-
+            QtWidgets.QMessageBox.critical(self, "Login Failed", "Invalid username or password! Please try again.")
 
 if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
