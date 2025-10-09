@@ -10,7 +10,7 @@ class StaffHistoryPanel(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
 
         # ===== Title =====
-        title = QtWidgets.QLabel("Staff History")
+        title = QtWidgets.QLabel("Staff History: Medicine Stock Logs")
         title.setFont(QtGui.QFont("Serif", 20, QtGui.QFont.Bold))
         title.setAlignment(QtCore.Qt.AlignCenter)
         title.setStyleSheet("color: firebrick; margin: 15px;")
@@ -34,21 +34,23 @@ class StaffHistoryPanel(QtWidgets.QWidget):
                 background-color: firebrick;
                 color: white;
                 padding: 5px;
-                border: none;
+                border: 1px solid white;
             }
         """)
-        layout.addWidget(self.table, 1)
+        layout.addWidget(self.table)
 
         # ===== Buttons =====
         btn_layout = QtWidgets.QHBoxLayout()
-        self.btn_refresh = QtWidgets.QPushButton("Refresh")
-        self.btn_clear = QtWidgets.QPushButton("Clear History")
+        self.btn_refresh = QtWidgets.QPushButton("Refresh Log")
+        self.btn_clear = QtWidgets.QPushButton("Clear History (Demo)")
 
-        for btn in [self.btn_refresh, self.btn_clear]:
-            btn.setFont(QtGui.QFont("Serif", 14, QtGui.QFont.Bold))
+        # Consistent styling for buttons
+        buttons = [self.btn_refresh, self.btn_clear]
+        for btn in buttons:
             btn.setStyleSheet("""
                 QPushButton {
                     background-color: lightgray;
+                    border: 1px solid darkgray;
                     border-radius: 8px;
                     padding: 8px;
                 }
@@ -60,11 +62,16 @@ class StaffHistoryPanel(QtWidgets.QWidget):
 
         layout.addLayout(btn_layout)
 
-        # ===== Dummy Data for Now =====
+        # ===== Dummy Data for Medicines Only (FIXED) =====
+        today_str = datetime.date.today().strftime("%Y-%m-%d")
+        yesterday = datetime.date.today() - datetime.timedelta(days=1)
+        yesterday_str = yesterday.strftime("%Y-%m-%d")
+
         self.history_records = [
-            (datetime.date.today().strftime("%Y-%m-%d"), "Patient Added", "John Doe registered"),
-            (datetime.date.today().strftime("%Y-%m-%d"), "Medicine Given", "Paracetamol given to Jane Smith"),
-            (datetime.date.today().strftime("%Y-%m-%d"), "Patient Updated", "Mary Ann’s address updated"),
+            (today_str, "Stock Added", "Paracetamol stock increased by 50 units."),
+            (today_str, "Expiry Noted", "Amoxicillin expiration date updated to 2026-03-01."),
+            (yesterday_str, "Item Deleted", "Ibuprofen record removed due to full expiration."),
+            (yesterday_str, "Stock Used", "Vitamin C stock decreased by 5 units."),
         ]
 
         # Load initial history
@@ -85,5 +92,25 @@ class StaffHistoryPanel(QtWidgets.QWidget):
 
     def clear_history(self):
         """Clear the table (simulate deleting history)."""
-        self.table.setRowCount(0)
-        QtWidgets.QMessageBox.information(self, "Cleared", "History table cleared (temporary).")
+        # In a real application, you would delete data from a database here.
+        self.history_records = []
+        self.load_history()
+        QtWidgets.QMessageBox.information(self, "History Cleared", "The demonstration history log has been cleared.")
+
+
+# --- Example Usage (Main block for testing the panel) ---
+if __name__ == '__main__':
+    import sys
+
+    # This block is for demonstrating the UI. To run, you need a PyQt5 environment.
+    app = QtWidgets.QApplication(sys.argv)
+
+    main_window = QtWidgets.QMainWindow()
+    main_window.setWindowTitle("Staff History Panel (Demo)")
+
+    panel = StaffHistoryPanel()
+    main_window.setCentralWidget(panel)
+    main_window.resize(650, 450)
+    main_window.show()
+
+    sys.exit(app.exec_())

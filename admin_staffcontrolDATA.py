@@ -7,6 +7,8 @@
 staff_records = []
 
 
+
+
 def add_staff(record):
     staff_records.append(record)
 

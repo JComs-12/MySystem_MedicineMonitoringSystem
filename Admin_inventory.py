@@ -1,13 +1,51 @@
 from PyQt5 import QtWidgets, QtCore, QtGui
-import admin_inventoryDATA as inv_data
+import sys
+from datetime import datetime, date, timedelta  # Import datetime and timedelta for date calculations
+
+# ==============================================================================
+# 1. EMBEDDED SAMPLE DATA (Replaces missing admin_inventoryDATA for runnable code)
+# ==============================================================================
+# This dictionary simulates data storage where keys are categories and values
+# are lists of medicine dictionaries.
+INVENTORY_DATA = {
+    "Pain Relief": [
+        {"name": "Paracetamol (500mg)", "stock": 150, "expiry": "2026-10-01"},
+        # Near expiry (Yellow)
+        {"name": "Aspirin (325mg)", "stock": 50, "expiry": (date.today() + timedelta(days=60)).strftime("%Y-%m-%d")},
+        # Out of Stock (Red)
+        {"name": "Ibuprofen (200mg)", "stock": 0, "expiry": "2025-05-15"},
+    ],
+    "Antibiotics": [
+        # Expired (Red)
+        {"name": "Amoxicillin (250mg)", "stock": 12, "expiry": "2024-01-30"},
+        # Low Stock (Orange)
+        {"name": "Azithromycin (500mg)", "stock": 5, "expiry": "2027-01-20"},
+    ],
+    "Vitamins": [
+        {"name": "Vitamin C (1000mg)", "stock": 220, "expiry": "2026-03-01"},
+    ]
+}
 
 
+# Functions to simulate database interaction for loading data
+def get_all_categories():
+    """Returns a list of all category names."""
+    return sorted(list(INVENTORY_DATA.keys()))
 
+
+def get_medicines(category):
+    """Returns the list of medicines for a given category."""
+    return INVENTORY_DATA.get(category, [])
+
+
+# ==============================================================================
+# 2. ADMIN INVENTORY CLASS (Read-Only)
+# ==============================================================================
 class AdminInventory(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Admin Inventory")
-        self.resize(900, 600)
+        self.setWindowTitle("Admin Inventory: Medicine Stock Viewer")
+        self.resize(850, 600)
 
         # track selected category
         self.current_category = None
@@ -17,254 +55,171 @@ class AdminInventory(QtWidgets.QWidget):
 
         # ----- Left panel (categories) -----
         left_frame = QtWidgets.QFrame()
+        left_frame.setFrameShape(QtWidgets.QFrame.StyledPanel)
         left_layout = QtWidgets.QVBoxLayout(left_frame)
 
-        left_title = QtWidgets.QLabel("Categories")
-        left_title.setFont(QtGui.QFont("Serif", 14, QtGui.QFont.Bold))
+        left_title = QtWidgets.QLabel("Medicine Categories")
+        left_title.setFont(QtGui.QFont("Serif", 16, QtGui.QFont.Bold))
+        left_title.setStyleSheet("color: #007bff;")
         left_layout.addWidget(left_title)
 
         self.category_list = QtWidgets.QListWidget()
         self.category_list.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         self.category_list.itemClicked.connect(self.on_category_selected)
+        self.category_list.setStyleSheet("""
+            QListWidget {
+                border: 1px solid #ccc;
+                font-size: 14px;
+            }
+            QListWidget::item:selected {
+                background-color: #e6f0ff;
+                color: #007bff;
+            }
+        """)
         left_layout.addWidget(self.category_list, 1)
-
-        # Category buttons
-        cat_btn_layout = QtWidgets.QHBoxLayout()
-        self.cat_add_btn = QtWidgets.QPushButton("Add Category")
-        self.cat_edit_btn = QtWidgets.QPushButton("Edit Category")
-        self.cat_del_btn = QtWidgets.QPushButton("Delete Category")
-        cat_btn_layout.addWidget(self.cat_add_btn)
-        cat_btn_layout.addWidget(self.cat_edit_btn)
-        left_layout.addLayout(cat_btn_layout)
-        left_layout.addWidget(self.cat_del_btn)
-
-        self.cat_add_btn.clicked.connect(self.add_category)
-        self.cat_edit_btn.clicked.connect(self.edit_category)
-        self.cat_del_btn.clicked.connect(self.delete_category)
 
         main_layout.addWidget(left_frame)
 
         # ----- Right panel (medicines) -----
         right_frame = QtWidgets.QFrame()
+        right_frame.setFrameShape(QtWidgets.QFrame.StyledPanel)
         right_layout = QtWidgets.QVBoxLayout(right_frame)
 
-        self.right_title = QtWidgets.QLabel("Select a category")
-        self.right_title.setFont(QtGui.QFont("Serif", 16, QtGui.QFont.Bold))
+        self.right_title = QtWidgets.QLabel("Select a category to view stock")
+        self.right_title.setFont(QtGui.QFont("Serif", 18, QtGui.QFont.Bold))
         self.right_title.setAlignment(QtCore.Qt.AlignCenter)
+        self.right_title.setStyleSheet("color: #333;")  # Fixed the error here
         right_layout.addWidget(self.right_title)
 
         self.meds_table = QtWidgets.QTableWidget()
-        self.meds_table.setColumnCount(5)
-        self.meds_table.setHorizontalHeaderLabels(["Medicine", "Stock", "Expiry", "", ""])
-        self.meds_table.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
-        self.meds_table.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
-        self.meds_table.horizontalHeader().setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeToContents)
-        self.meds_table.horizontalHeader().setSectionResizeMode(3, QtWidgets.QHeaderView.ResizeToContents)
-        self.meds_table.horizontalHeader().setSectionResizeMode(4, QtWidgets.QHeaderView.ResizeToContents)
+        # Increased column count to 4 for the new Status column
+        self.meds_table.setColumnCount(4)
+        self.meds_table.setHorizontalHeaderLabels(["Name", "Stock", "Expiry Date", "Status"])
+        self.meds_table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
         self.meds_table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        self.meds_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
+        self.meds_table.setStyleSheet("""
+            QTableWidget {
+                border: 1px solid #ccc;
+                alternate-background-color: #f7f7f7;
+            }
+            QHeaderView::section {
+                background-color: #007bff;
+                color: white;
+                padding: 8px;
+                font-weight: bold;
+            }
+        """)
         right_layout.addWidget(self.meds_table, 1)
-
-        meds_btn_layout = QtWidgets.QHBoxLayout()
-        meds_btn_layout.addStretch(1)
-        self.meds_add_btn = QtWidgets.QPushButton("Add")
-        self.meds_delete_btn = QtWidgets.QPushButton("Delete")
-        self.meds_add_btn.setFixedSize(140, 50)
-        self.meds_delete_btn.setFixedSize(140, 50)
-        meds_btn_layout.addWidget(self.meds_add_btn)
-        meds_btn_layout.addSpacing(20)
-        meds_btn_layout.addWidget(self.meds_delete_btn)
-        meds_btn_layout.addStretch(1)
-        right_layout.addLayout(meds_btn_layout)
-
-        self.meds_add_btn.clicked.connect(self.add_medicine)
-        self.meds_delete_btn.clicked.connect(self.delete_medicine)
 
         main_layout.addWidget(right_frame, 1)
 
-        # Load categories
-        self.refresh_category_list()
+        # Load initial data
+        self.load_categories()
 
-    # ------------------ Category helpers ------------------
-    def refresh_category_list(self):
+    # --- Read-Only Methods ---
+
+    def load_categories(self):
+        """Loads categories into the list widget."""
         self.category_list.clear()
-        for cat in sorted(inv_data.get_all_categories()):
-            self.category_list.addItem(QtWidgets.QListWidgetItem(cat))
+        categories = get_all_categories()
+        for cat in categories:
+            self.category_list.addItem(cat)
 
     def on_category_selected(self, item):
+        """Updates the medicine table when a category is selected."""
         self.current_category = item.text()
-        self.right_title.setText(self.current_category)
+        self.right_title.setText(f"Stock for: {self.current_category}")
         self.load_medicines(self.current_category)
 
-    def add_category(self):
-        text, ok = QtWidgets.QInputDialog.getText(self, "Add Category", "Category name:")
-        if not ok or not text.strip():
-            return
-        name = text.strip()
-        if name in inv_data.get_all_categories():
-            QtWidgets.QMessageBox.warning(self, "Already exists", "Category already exists.")
-            return
-        inv_data.add_category(name)
-        self.refresh_category_list()
-        QtWidgets.QMessageBox.information(self, "Success", f"Category '{name}' added successfully!")
-
-    def edit_category(self):
-        item = self.category_list.currentItem()
-        if not item:
-            QtWidgets.QMessageBox.warning(self, "No Selection", "Please select a category to edit.")
-            return
-        old = item.text()
-        text, ok = QtWidgets.QInputDialog.getText(self, "Edit Category", "Rename category:", text=old)
-        if not ok or not text.strip():
-            return
-        new = text.strip()
-        if new in inv_data.get_all_categories():
-            QtWidgets.QMessageBox.warning(self, "Already exists", "Category already exists.")
-            return
-        inv_data.rename_category(old, new)
-        self.refresh_category_list()
-        QtWidgets.QMessageBox.information(self, "Success", f"Category renamed to '{new}'")
-
-    def delete_category(self):
-        item = self.category_list.currentItem()
-        if not item:
-            QtWidgets.QMessageBox.warning(self, "No Selection", "Please select a category to delete.")
-            return
-        name = item.text()
-        reply = QtWidgets.QMessageBox.question(
-            self, "Confirm Delete",
-            f"Delete category '{name}' and all its medicines?",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No
-        )
-        if reply != QtWidgets.QMessageBox.Yes:
-            return
-        inv_data.delete_category(name)
-        if self.current_category == name:
-            self.current_category = None
-            self.right_title.setText("Select a category")
-            self.meds_table.setRowCount(0)
-        self.refresh_category_list()
-        QtWidgets.QMessageBox.information(self, "Success", f"Category '{name}' deleted")
-
-    # ------------------ Medicines helpers ------------------
     def load_medicines(self, category):
-        medicines = inv_data.get_medicines(category)
+        """Populates the medicine table for the selected category with color indicators."""
         self.meds_table.setRowCount(0)
-        for rec in medicines:
-            self._append_med_row(rec["name"], rec["stock"], rec.get("expiry", "N/A"))
+        meds = get_medicines(category)
+        today = date.today()
 
-    def _append_med_row(self, name, stock, expiry):
-        r = self.meds_table.rowCount()
-        self.meds_table.insertRow(r)
+        for med in meds:
+            row = self.meds_table.rowCount()
+            self.meds_table.insertRow(row)
 
-        # Medicine name
-        self.meds_table.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
+            # 1. Populate basic columns
+            self.meds_table.setItem(row, 0, QtWidgets.QTableWidgetItem(med["name"]))
+            self.meds_table.setItem(row, 1, QtWidgets.QTableWidgetItem(str(med["stock"])))
+            self.meds_table.setItem(row, 2, QtWidgets.QTableWidgetItem(med["expiry"]))
 
-        # Stock column
-        stock_item = QtWidgets.QTableWidgetItem(str(stock))
-        stock_item.setTextAlignment(QtCore.Qt.AlignCenter)
-        self.meds_table.setItem(r, 1, stock_item)
+            # 2. Determine Status and Colors
+            status = "Available"
+            color = QtGui.QColor("#4CAF50")  # Green for Available
+            text_color = QtGui.QColor("white")
 
-        # Expiry column
-        expiry_item = QtWidgets.QTableWidgetItem(expiry)
-        expiry_item.setTextAlignment(QtCore.Qt.AlignCenter)
-        self.meds_table.setItem(r, 2, expiry_item)
+            is_critical_row_color = False
 
-        # Color alerts
-        if stock < 10:
-            stock_item.setBackground(QtGui.QColor("red"))
-            stock_item.setForeground(QtGui.QColor("white"))
-        elif stock < 30:
-            stock_item.setBackground(QtGui.QColor("yellow"))
+            try:
+                expiry_date = datetime.strptime(med["expiry"], "%Y-%m-%d").date()
 
-        # Expiry alert (simple: expired if year < current year)
-        from datetime import datetime
-        try:
-            exp_date = datetime.strptime(expiry, "%Y-%m-%d")
-            if exp_date < datetime.now():
-                expiry_item.setBackground(QtGui.QColor("red"))
-                expiry_item.setForeground(QtGui.QColor("white"))
-        except:
-            pass  # if expiry is N/A or wrong format
+                # Check for major issues first (Out of Stock / Expired)
+                if int(med["stock"]) <= 0:
+                    status = "Out of Stock"
+                    color = QtGui.QColor("#F44336")  # Red
+                    text_color = QtGui.QColor("white")
+                    is_critical_row_color = True
+                elif expiry_date < today:
+                    status = "Expired"
+                    color = QtGui.QColor("#9C27B0")  # Purple/Expired
+                    text_color = QtGui.QColor("white")
+                    is_critical_row_color = True
 
-        # Buttons
-        edit_btn = QtWidgets.QPushButton("Edit")
-        edit_btn.clicked.connect(lambda _, row=r: self.edit_medicine_row(row))
-        self.meds_table.setCellWidget(r, 3, edit_btn)
+                # Check for warnings (Low Stock / Near Expiry)
+                elif int(med["stock"]) < 10:
+                    status = "Low Stock"
+                    color = QtGui.QColor("#FF9800")  # Orange
+                    text_color = QtGui.QColor("black")
+                elif expiry_date < today + timedelta(days=90):
+                    status = "Near Expiry (<90 days)"
+                    color = QtGui.QColor("#FFEB3B")  # Yellow
+                    text_color = QtGui.QColor("black")
 
-        del_btn = QtWidgets.QPushButton("Delete")
-        del_btn.clicked.connect(lambda _, row=r: self.delete_medicine_row(row))
-        self.meds_table.setCellWidget(r, 4, del_btn)
+                # If status is "Available" (Green), use white text (already set above)
 
-    def add_medicine(self):
-        if not self.current_category:
-            QtWidgets.QMessageBox.warning(self, "No Category", "Select a category first.")
-            return
-        dlg = MedicineDialog(parent=self, title="Add Medicine")
-        if dlg.exec_() != QtWidgets.QDialog.Accepted:
-            return
-        name, stock, expiry = dlg.get_data()
-        inv_data.add_medicine(self.current_category, {"name": name, "stock": stock, "expiry": expiry})
-        self.load_medicines(self.current_category)
-        QtWidgets.QMessageBox.information(self, "Success", f"Medicine '{name}' added to '{self.current_category}'")
+            except ValueError:
+                status = "Invalid Expiry Date"
+                color = QtGui.QColor("#607D8B")  # Blue-Gray
+                text_color = QtGui.QColor("white")
+                is_critical_row_color = True
 
-    def edit_medicine_row(self, row_index):
-        meds = inv_data.get_medicines(self.current_category)
-        if row_index < 0 or row_index >= len(meds):
-            return
-        rec = meds[row_index]
-        dlg = MedicineDialog(self, "Edit Medicine", rec["name"], rec["stock"], rec.get("expiry", "N/A"))
-        if dlg.exec_() != QtWidgets.QDialog.Accepted:
-            return
-        name, stock, expiry = dlg.get_data()
-        inv_data.update_medicine(self.current_category, row_index, {"name": name, "stock": stock, "expiry": expiry})
-        self.load_medicines(self.current_category)
-        QtWidgets.QMessageBox.information(self, "Success", "Medicine updated successfully!")
+            # 3. Create, Format, and Set Status Item (Column 3)
+            # This is the item that holds the status text and its specific color.
+            status_item = QtWidgets.QTableWidgetItem(status)
+            status_item.setBackground(color)
+            status_item.setForeground(text_color)
+            self.meds_table.setItem(row, 3, status_item)  # The item is set here.
 
-    def delete_medicine_row(self, row_index):
-        meds = inv_data.get_medicines(self.current_category)
-        if row_index < 0 or row_index >= len(meds):
-            return
-        rec = meds[row_index]
-        reply = QtWidgets.QMessageBox.question(
-            self, "Confirm Delete",
-            f"Delete medicine '{rec['name']}'?",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No
-        )
-        if reply != QtWidgets.QMessageBox.Yes:
-            return
-        inv_data.delete_medicine(self.current_category, row_index)
-        self.load_medicines(self.current_category)
-        QtWidgets.QMessageBox.information(self, "Success", "Medicine deleted successfully!")
+            # 4. Apply background color to the entire row ONLY for critical issues
+            # (Red/Out of Stock, Purple/Expired, Blue-Gray/Invalid Date)
+            if is_critical_row_color:
+                # Iterate over columns 0, 1, and 2 (Name, Stock, Expiry Date)
+                for col in range(self.meds_table.columnCount() - 1):
+                    item = self.meds_table.item(row, col)
+                    # We only modify the existing item's background/foreground
+                    if item:
+                        item.setBackground(color)
+                        item.setForeground(text_color)
 
-    def delete_medicine(self):
-        row = self.meds_table.currentRow()
-        if row < 0:
-            QtWidgets.QMessageBox.warning(self, "No Selection", "Please select a medicine to delete.")
-            return
-        self.delete_medicine_row(row)
+            # Non-critical statuses (Available, Low Stock, Near Expiry) will only
+            # have their colors applied to the Status column (Column 3) by Step 3.
+            # This ensures "Available" remains Green only in that column.
 
 
-class MedicineDialog(QtWidgets.QDialog):
-    def __init__(self, parent=None, title="Medicine", name="", stock=0, expiry=""):
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        self.setFixedSize(360, 200)
-        layout = QtWidgets.QVBoxLayout(self)
-        form = QtWidgets.QFormLayout()
-        self.name_edit = QtWidgets.QLineEdit(name)
-        self.stock_spin = QtWidgets.QSpinBox()
-        self.stock_spin.setRange(0, 1000000)
-        self.stock_spin.setValue(stock)
-        self.expiry_edit = QtWidgets.QLineEdit(expiry)
-        self.expiry_edit.setPlaceholderText("YYYY-MM-DD")
-        form.addRow("Name:", self.name_edit)
-        form.addRow("Stock:", self.stock_spin)
-        form.addRow("Expiry:", self.expiry_edit)
-        layout.addLayout(form)
-        btns = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
-        btns.accepted.connect(self.accept)
-        btns.rejected.connect(self.reject)
-        layout.addWidget(btns)
+# --- Example Usage (Main block for testing the panel) ---
+if __name__ == '__main__':
+    app = QtWidgets.QApplication(sys.argv)
 
-    def get_data(self):
-        return self.name_edit.text().strip(), int(self.stock_spin.value()), self.expiry_edit.text().strip()
+    main_window = QtWidgets.QMainWindow()
+    main_window.setWindowTitle("Admin Inventory (Read Only Demo)")
+
+    panel = AdminInventory()
+    main_window.setCentralWidget(panel)
+    main_window.resize(900, 600)
+    main_window.show()
+
+    sys.exit(app.exec_())

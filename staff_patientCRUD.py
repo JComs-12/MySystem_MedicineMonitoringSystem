@@ -11,16 +11,15 @@ def append_patient_row(table: QtWidgets.QTableWidget, rec: dict):
     table.setItem(r, 1, QtWidgets.QTableWidgetItem(_to_str(rec.get("age", ""))))
     table.setItem(r, 2, QtWidgets.QTableWidgetItem(_to_str(rec.get("sex", ""))))
     table.setItem(r, 3, QtWidgets.QTableWidgetItem(_to_str(rec.get("status", ""))))
-    table.setItem(r, 4, QtWidgets.QTableWidgetItem(_to_str(rec.get("diagnosis", ""))))
-    table.setItem(r, 5, QtWidgets.QTableWidgetItem(_to_str(rec.get("medicine", ""))))
-    table.setItem(r, 6, QtWidgets.QTableWidgetItem(_to_str(rec.get("created_at", ""))))
+    table.setItem(r, 4, QtWidgets.QTableWidgetItem(_to_str(rec.get("address", ""))))
+    table.setItem(r, 5, QtWidgets.QTableWidgetItem(_to_str(rec.get("contact", ""))))
+    table.setItem(r, 6, QtWidgets.QTableWidgetItem(_to_str(rec.get("symptoms", ""))))
 
 def refresh_table(panel):
     panel.table.setRowCount(0)
     for rec in panel.patients:
         append_patient_row(panel.table, rec)
 
-    # keep table full width
     panel.table.horizontalHeader().setStretchLastSection(True)
     panel.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
 
@@ -29,13 +28,14 @@ def add_patient(panel, data: dict):
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         rec = {
             "name": data.get("name", "").strip(),
-            "age": str(data.get("age", "")),   # store as string to avoid crash
+            "age": str(data.get("age", "")),
             "sex": data.get("sex", ""),
             "address": data.get("address", ""),
             "contact": data.get("contact", ""),
-            "diagnosis": data.get("diagnosis", ""),
-            "medicine": data.get("medicine", ""),
-            "dosage": data.get("dosage", ""),
+            "symptoms": data.get("symptoms", ""),
+            "diagnosis": "",
+            "medicine": "",
+            "dosage": "",
             "status": data.get("status", "Active"),
             "created_at": now,
             "updated_at": now
@@ -47,10 +47,9 @@ def add_patient(panel, data: dict):
         QtWidgets.QMessageBox.critical(panel, "Error", f"Failed to add patient:\n{e}")
 
 def update_patient(panel, idx: int, data: dict):
-    if idx is None or idx < 0 or idx >= len(panel.patients):
-        QtWidgets.QMessageBox.warning(panel, "Edit Error", "No patient is being edited.")
+    if idx < 0 or idx >= len(panel.patients):
+        QtWidgets.QMessageBox.warning(panel, "Selection Error", "Please select a patient to update.")
         return
-
     try:
         now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         rec = panel.patients[idx]
@@ -60,9 +59,7 @@ def update_patient(panel, idx: int, data: dict):
             "sex": data.get("sex", rec.get("sex", "")),
             "address": data.get("address", rec.get("address", "")),
             "contact": data.get("contact", rec.get("contact", "")),
-            "diagnosis": data.get("diagnosis", rec.get("diagnosis", "")),
-            "medicine": data.get("medicine", rec.get("medicine", "")),
-            "dosage": data.get("dosage", rec.get("dosage", "")),
+            "symptoms": data.get("symptoms", rec.get("symptoms", "")),
             "status": data.get("status", rec.get("status", "Active")),
             "updated_at": now
         })
@@ -72,7 +69,7 @@ def update_patient(panel, idx: int, data: dict):
         QtWidgets.QMessageBox.critical(panel, "Error", f"Failed to update patient:\n{e}")
 
 def delete_patient(panel, idx: int):
-    if idx is None or idx < 0 or idx >= len(panel.patients):
+    if idx < 0 or idx >= len(panel.patients):
         QtWidgets.QMessageBox.warning(panel, "Selection Error", "Please select a patient to delete.")
         return
 
@@ -99,6 +96,5 @@ def search_patient(panel, query: str):
     for rec in filtered:
         append_patient_row(panel.table, rec)
 
-    # keep table full width
     panel.table.horizontalHeader().setStretchLastSection(True)
     panel.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.Stretch)

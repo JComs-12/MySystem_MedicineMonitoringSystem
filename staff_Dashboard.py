@@ -2,30 +2,22 @@ import sys
 from PyQt5 import QtWidgets, QtGui, QtCore
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
-
-# Borrowed from admin_logout import LogoutHandler
-from admin_logout import LogoutHandler  # ✅ reuse the same logout handler
-
-# Import the separated panels
-from staff_patient import StaffPatientPanel
+from admin_logout import LogoutHandler
 from staff_history import StaffHistoryPanel
 from staff_medstock import StaffMedStockPanel
 
-
-# 🔹 Reusable Matplotlib Canvas
 class MplCanvas(FigureCanvas):
     def __init__(self, width=5, height=4, dpi=100):
         self.fig = Figure(figsize=(width, height), dpi=dpi)
         self.ax = self.fig.add_subplot(111)
         super().__init__(self.fig)
 
-
 class StaffDashboard(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
 
         self.setWindowTitle("Staff Dashboard")
-        self.resize(1500, 750)
+        self.resize(1600, 750)
 
         # ================= Main Layout =================
         main_layout = QtWidgets.QHBoxLayout(self)
@@ -47,7 +39,10 @@ class StaffDashboard(QtWidgets.QWidget):
             QtCore.Qt.SmoothTransformation
         )
 
-        # circular mask
+        if pixmap.isNull():
+            pixmap = QtGui.QPixmap(150, 150)
+            pixmap.fill(QtGui.QColor("gray"))
+
         mask = QtGui.QBitmap(pixmap.size())
         mask.fill(QtCore.Qt.color0)
         painter = QtGui.QPainter(mask)
@@ -62,84 +57,77 @@ class StaffDashboard(QtWidgets.QWidget):
         sidebar_layout.addWidget(logo)
         sidebar_layout.addSpacing(20)
 
-        # ====== Sidebar Buttons ======
+        # ====== Buttons ======
         btn_dashboard = QtWidgets.QPushButton("Dashboard")
-        btn_patients = QtWidgets.QPushButton("Patients")
         btn_history = QtWidgets.QPushButton("History")
-        btn_medstock = QtWidgets.QPushButton("Med Stock")
-        btn_logout = QtWidgets.QPushButton("Log-out")
+        btn_medstock = QtWidgets.QPushButton("Medicine Stock")
+        btn_logout = QtWidgets.QPushButton("Logout")
 
-        for btn in [btn_dashboard, btn_patients, btn_history, btn_medstock, btn_logout]:
-            btn.setFixedHeight(50)
-            btn.setFont(QtGui.QFont("Serif", 16, QtGui.QFont.Bold))
+        for btn in [btn_dashboard, btn_history, btn_medstock, btn_logout]:
+            btn.setFont(QtGui.QFont("Serif", 12, QtGui.QFont.Bold))
             btn.setStyleSheet("""
                 QPushButton {
-                    background-color: lightgray;
+                    background-color: #e3e3e3;
                     border-radius: 8px;
+                    padding: 8px;
+                    text-align: left;
+                    padding-left: 20px;
                 }
                 QPushButton:hover {
-                    background-color: silver;
+                    background-color: #cfcfcf;
                 }
             """)
             sidebar_layout.addWidget(btn)
 
-        sidebar_layout.addStretch(0)
+        sidebar_layout.addStretch()
 
-
-
-        # ================= Stacked Main Content =================
+        # ================= Stack Widget =================
         self.stack = QtWidgets.QStackedWidget()
 
-        # -------- Dashboard Page (Charts) --------
-        dashboard_page = QtWidgets.QFrame()
+        # -------- Dashboard Page --------
+        dashboard_page = QtWidgets.QWidget()
         dashboard_layout = QtWidgets.QHBoxLayout(dashboard_page)
-        dashboard_layout.setContentsMargins(20, 20, 20, 20)
 
-        # Bar Chart - Medicine Stock
-        bar_canvas = MplCanvas(width=4, height=4, dpi=100)
-        medicines = ["Paracetamol", "Ibuprofen", "Amoxicillin", "Vitamin C", "Cetirizine"]
-        stock = [50, 30, 15, 60, 40]
-        bar_canvas.ax.bar(medicines, stock, color="skyblue")
-        bar_canvas.ax.set_title("Medicine Stock Levels", fontsize=14, fontweight="bold")
-        bar_canvas.ax.set_ylabel("Quantity")
-        bar_canvas.ax.set_xticklabels(medicines, rotation=30, ha="right")
+        try:
+            # Bar Chart
+            bar_canvas = MplCanvas(width=4, height=4, dpi=100)
+            categories = ["Active", "Discharged", "Observation"]
+            values = [20, 45, 35]
+            bar_canvas.ax.bar(categories, values, color=["pink", "yellow", "brown"])
+            bar_canvas.ax.set_title("Patient Status", fontsize=14, fontweight="bold")
 
-        # Pie Chart - Patient Distribution (dummy for now)
-        pie_canvas = MplCanvas(width=4, height=4, dpi=100)
-        categories = ["Children", "Adults", "Seniors"]
-        values = [20, 45, 35]
-        pie_canvas.ax.pie(values, labels=categories, autopct="%1.1f%%", startangle=90)
-        pie_canvas.ax.set_title("Patient Distribution", fontsize=14, fontweight="bold")
+            # Pie Chart
+            pie_canvas = MplCanvas(width=4, height=4, dpi=100)
+            pie_canvas.ax.pie(values, labels=categories, autopct="%1.1f%%", startangle=90, colors=["pink", "yellow", "brown"])
+            pie_canvas.ax.set_title("Patient Distribution", fontsize=14, fontweight="bold")
 
-        dashboard_layout.addWidget(bar_canvas, 1)
-        dashboard_layout.addWidget(pie_canvas, 1)
+            dashboard_layout.addWidget(bar_canvas, 1)
+            dashboard_layout.addWidget(pie_canvas, 1)
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self, "Chart Error", f"Failed to render charts: {e}")
+            dashboard_layout.addWidget(QtWidgets.QLabel("Chart rendering failed"))
 
-        # -------- Patients Page --------
-        patients_page = StaffPatientPanel()
-
-        # -------- History Page --------
-        history_page = StaffHistoryPanel()
-        btn_history.clicked.connect(lambda: self.stack.setCurrentIndex(2))
-
-        # -------- Medicine Stock Page --------
-        medstock_page = StaffMedStockPanel()
-        btn_medstock.clicked.connect(lambda: self.stack.setCurrentIndex(3))
+        # -------- Other Pages --------
+        try:
+            history_page = StaffHistoryPanel()
+            medstock_page = StaffMedStockPanel()
+        except Exception as e:
+            QtWidgets.QMessageBox.critical(self, "Initialization Error", f"Failed to load panels: {e}")
+            return
 
         # Add to stack
         self.stack.addWidget(dashboard_page)  # index 0
-        self.stack.addWidget(patients_page)   # index 1
-        self.stack.addWidget(history_page)    # index 2
-        self.stack.addWidget(medstock_page)   # index 3
+        self.stack.addWidget(history_page)    # index 1
+        self.stack.addWidget(medstock_page)   # index 2
 
         # ================= Put Together =================
         main_layout.addWidget(sidebar)
         main_layout.addWidget(self.stack, 1)
 
-        # ✅ Connect buttons
+        # ================= Connect Buttons =================
         btn_dashboard.clicked.connect(lambda: self.stack.setCurrentIndex(0))
-        btn_patients.clicked.connect(lambda: self.stack.setCurrentIndex(1))
-        btn_history.clicked.connect(lambda: self.stack.setCurrentIndex(2))
-        btn_medstock.clicked.connect(lambda: self.stack.setCurrentIndex(3))
+        btn_history.clicked.connect(lambda: self.stack.setCurrentIndex(1))
+        btn_medstock.clicked.connect(lambda: self.stack.setCurrentIndex(2))
         btn_logout.clicked.connect(self.handle_logout)
 
     def handle_logout(self):
@@ -149,14 +137,11 @@ class StaffDashboard(QtWidgets.QWidget):
 
         try:
             from Main import LoginWindow
+            self.login_window = LoginWindow()
+            self.login_window.show()
+            self.close()
         except Exception as e:
             QtWidgets.QMessageBox.critical(self, "Error", f"Cannot open login window: {e}")
-            return
-
-        self.login_window = LoginWindow()
-        self.login_window.show()
-        self.close()
-
 
 if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
